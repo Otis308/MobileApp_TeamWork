@@ -92,7 +92,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 children: [
                   // ── Header: eyebrow hiển thị tên dự án ──
                   ScreenHeader(
-                    title:'TEAMWORK XIN CHÀO',
+                    title:'Xin Chào',
                     eyebrow: projectName.toUpperCase(),    
                     action: Row(
                       mainAxisSize: MainAxisSize.min,

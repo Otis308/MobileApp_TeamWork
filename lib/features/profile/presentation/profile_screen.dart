@@ -44,7 +44,7 @@ class ProfileScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ScreenHeader(
-                  title: 'Profile',
+                  title: 'Cá nhân',
                   eyebrow: 'KHÔNG GIAN CÁ NHÂN',
                   action: CircleAction(
                     icon: Icons.more_horiz_rounded,

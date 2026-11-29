@@ -256,11 +256,11 @@ class AppBottomNavigation extends StatelessWidget {
   final NavigateTo onNavigate;
 
   static const _items = [
-    (AppScreen.dashboard, Icons.home_outlined, 'Trang chủ'),
-    (AppScreen.workOrganization, Icons.folder_outlined, 'Dự án'),
-    (AppScreen.teamManagement, Icons.people_outline, 'Nhóm'),
-    (AppScreen.timeline, Icons.calendar_month_outlined, 'Lịch trình'),
-    (AppScreen.profile, Icons.person_outline_rounded, 'Profile'),
+    (AppScreen.dashboard, Icons.home_outlined, 'Home'),
+    (AppScreen.workOrganization, Icons.folder_outlined, 'Tasks'),
+    (AppScreen.teamManagement, Icons.people_outline, 'Team'),
+    (AppScreen.timeline, Icons.calendar_month_outlined, 'Time'),
+    (AppScreen.profile, Icons.person_outline_rounded, 'Me'),
   ];
 
   @override

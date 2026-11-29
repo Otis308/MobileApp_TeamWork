@@ -64,7 +64,7 @@ class _WorkOrganizationScreenState extends ConsumerState<WorkOrganizationScreen>
           child: Column(
             children: [
               ScreenHeader(
-                title: 'CÁC DỰ ÁN',
+                title: 'Các dự án',
                 eyebrow: '${allProjects.length} DỰ ÁN ĐANG HOẠT ĐỘNG',
                 action: CircleAction(
                   icon: Icons.add_rounded,
