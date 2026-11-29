@@ -17,6 +17,10 @@ import '../../features/work_organization/presentation/work_organization_screen.d
 
 const _splashPath = '/splash';
 
+// Cần cho điều hướng từ ngoài widget tree (vd khi bấm vào thông báo cục bộ) —
+// TaskDetailScreen không phải route của go_router nên phải push bằng Navigator thật.
+final rootNavigatorKey = GlobalKey<NavigatorState>();
+
 const screenPaths = <AppScreen, String>{
   AppScreen.login: '/login',
   AppScreen.forgotPassword: '/forgot-password',
@@ -66,6 +70,7 @@ final routerProvider = Provider<GoRouter>((ref) {
   }
 
   return GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: _splashPath,
     refreshListenable: refresh,
     redirect: redirect,

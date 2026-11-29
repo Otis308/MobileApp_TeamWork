@@ -16,12 +16,14 @@ if (hasKeyProperties) {
 
 android {
     namespace = "com.example.teamwork"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications yêu cầu compileSdk >= 37 (Flutter mặc định đang là 36).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -59,6 +61,11 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    // Cần cho flutter_local_notifications (dùng Java 8+ time API) chạy được trên minSdk thấp.
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 flutter {

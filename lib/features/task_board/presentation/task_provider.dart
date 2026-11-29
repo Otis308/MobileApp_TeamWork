@@ -6,6 +6,8 @@ import '../data/models/task_comment_model.dart';
 import '../data/models/task_model.dart';
 import '../data/task_repository.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/services/local_notification_service.dart';
+import '../../../core/services/session_service.dart';
 import '../../../core/services/websocket_service.dart';
 
 final taskRepositoryProvider = Provider((ref) => TaskRepository());
@@ -87,19 +89,22 @@ class TaskBoardState {
 final taskBoardProvider =
     StateNotifierProvider<TaskBoardController, TaskBoardState>((ref) {
   return TaskBoardController(
+    ref,
     ref.read(taskRepositoryProvider),
     ref.read(webSocketServiceProvider),
   );
 });
 
 class TaskBoardController extends StateNotifier<TaskBoardState> {
+  final Ref _ref;
   final TaskRepository _repo;
   final WebSocketService _ws;
+  final _session = SessionService();
   final List<StreamSubscription<dynamic>> _subs = [];
   String _currentProjectId = '';
   String? _boundProjectId;
 
-  TaskBoardController(this._repo, [WebSocketService? ws])
+  TaskBoardController(this._ref, this._repo, [WebSocketService? ws])
       : _ws = ws ?? WebSocketService(),
         super(const TaskBoardState());
 
@@ -125,11 +130,38 @@ class TaskBoardController extends StateNotifier<TaskBoardState> {
         done: data.done,
         isLoading: false,
       );
+      // Luôn đồng bộ thông báo trên TOÀN BỘ task của dự án, không áp bộ lọc
+      // UI hiện tại — nếu dùng data đã lọc, các task bị filter ẩn đi sẽ bị
+      // hiểu nhầm là "không còn liên quan" và bị hủy lịch nhầm.
+      List<TaskModel> allTasks;
+      if (state.filter.isActive) {
+        final unfiltered = await _repo.getBoard(projectId);
+        allTasks = [...unfiltered.todo, ...unfiltered.doing, ...unfiltered.done];
+      } else {
+        allTasks = [...data.todo, ...data.doing, ...data.done];
+      }
+      await _syncNotifications(projectId, allTasks);
     } catch (e) {
       state = state.copyWith(isLoading: false, error: _msg(e));
     }
 
     _bindProject(projectId);
+  }
+
+  Future<void> _syncNotifications(String projectId, List<TaskModel> tasks) async {
+    try {
+      final userId = await _session.getUserId();
+      if (userId == null) return;
+      final projectName = _ref.read(kanbanTargetProvider).projectName;
+      await LocalNotificationService().syncProjectNotifications(
+        projectId: projectId,
+        projectName: projectName,
+        tasks: tasks,
+        currentUserId: userId,
+      );
+    } catch (_) {
+      // Best-effort: không để lỗi đồng bộ thông báo ảnh hưởng tới việc tải bảng Kanban.
+    }
   }
 
   // Vào phòng dự án và lắng nghe thay đổi; chỉ đăng ký lại khi đổi dự án.

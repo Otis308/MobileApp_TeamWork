@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import '../data/models/project_model.dart';
 import '../data/project_repository.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/services/local_notification_service.dart';
 import '../../../core/services/session_service.dart';
 import '../../../core/services/websocket_service.dart';
 
@@ -82,10 +83,18 @@ class ProjectController extends StateNotifier<ProjectState> {
   }
 
   Future<void> loadProjects() async {
+    final oldIds = state.projects.map((p) => p.id).toSet();
     state = state.copyWith(isLoading: true, error: null);
     try {
       final projects = await _repo.getMyProjects();
       state = state.copyWith(projects: projects, isLoading: false);
+
+      // Dự án nào biến mất khỏi danh sách (bị xóa, hoặc chính mình bị xóa/rời
+      // khỏi dự án) → dọn sạch lịch nhắc của riêng dự án đó.
+      final newIds = projects.map((p) => p.id).toSet();
+      for (final goneId in oldIds.difference(newIds)) {
+        LocalNotificationService().cancelProjectNotifications(goneId);
+      }
 
       final savedId = await _session.getProjectId();
       if (savedId != null) {
@@ -148,6 +157,7 @@ class ProjectController extends StateNotifier<ProjectState> {
   Future<String?> deleteProject(String projectId) async {
     try {
       await _repo.deleteProject(projectId);
+      await LocalNotificationService().cancelProjectNotifications(projectId);
       // Nếu đang xóa đúng dự án đang chọn → bỏ chọn ngay
       if (state.selected?.id == projectId) {
         await _session.saveProjectId('');
