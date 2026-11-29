@@ -15,6 +15,7 @@ abstract class NotificationModel with _$NotificationModel {
     @Default('') String body,
     String? refId,
     String? refType,
+    String? projectId,
     @Default(false) bool isRead,
     DateTime? createdAt,
   }) = _NotificationModel;

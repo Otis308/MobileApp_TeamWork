@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/legacy.dart';
 import '../data/models/notification_model.dart';
 import '../data/notification_repository.dart';
 import '../../../core/providers/core_providers.dart';
+import '../../../core/services/local_notification_service.dart';
 import '../../../core/services/websocket_service.dart';
 
 final notificationRepositoryProvider =
@@ -81,6 +82,18 @@ class NotificationController extends StateNotifier<NotificationState> {
       items:       [item, ...state.items],
       unreadCount: state.unreadCount + 1,
     );
+
+    // 'task_assigned'/'member_added' đã có notification tức thời riêng qua
+    // 'new_task_assigned'/'you_were_added_to_project' (WebSocketService) —
+    // chỉ bắn thêm ở đây cho các loại CÒN LẠI (vd bình luận), tránh trùng lặp.
+    if (incoming.type != 'task_assigned' && incoming.type != 'member_added') {
+      LocalNotificationService().showInstantNotification(
+        title: incoming.title,
+        body: incoming.body,
+        projectId: incoming.projectId,
+        taskId: incoming.refType == 'task' ? incoming.refId : null,
+      );
+    }
   }
 
   Future<void> loadNotifications({bool silent = false}) async {

@@ -53,6 +53,19 @@ class LocalNotificationService {
       onDidReceiveNotificationResponse: _onResponse,
     );
 
+    // Tạo channel ngay khi khởi động (không đợi tới lần đầu lên lịch/hiển thị
+    // notification) — để `dumpsys notification` thấy channel tồn tại ngay cả
+    // khi user chưa có task nào có hạn, và để notification tức thời (socket
+    // event) có channel sẵn sàng dùng.
+    await _plugin
+        .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(const AndroidNotificationChannel(
+          _channelId,
+          _channelName,
+          description: _channelDesc,
+          importance: Importance.max,
+        ));
+
     // App bị kill hoàn toàn rồi mở lại bằng cách bấm vào thông báo.
     final launchDetails = await _plugin.getNotificationAppLaunchDetails();
     if (launchDetails?.didNotificationLaunchApp == true) {
@@ -100,6 +113,49 @@ class LocalNotificationService {
     return await _plugin
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
         ?.requestNotificationsPermission();
+  }
+
+  int _instantIdCounter = 0;
+
+  /// Hiển thị NGAY 1 notification ra thanh trạng thái khi có sự kiện real-time
+  /// từ Socket.IO (giao việc, thêm vào dự án, bình luận...) — khác với
+  /// [syncProjectNotifications] vốn chỉ HẸN GIỜ cho tương lai theo hạn task.
+  /// Chạy được cả khi app đang nền (socket vẫn giữ kết nối), nhưng KHÔNG hiện
+  /// nếu app/tiến trình đã bị hệ điều hành tắt hẳn — trường hợp đó cần server
+  /// push (FCM), nằm ngoài phạm vi notification cục bộ này.
+  Future<void> showInstantNotification({
+    required String title,
+    required String body,
+    String? projectId,
+    String? taskId,
+  }) async {
+    try {
+      await init();
+      final payload = jsonEncode({
+        'projectId': projectId ?? '',
+        'taskId': taskId ?? '',
+      });
+      final id = _stableHash(
+        'instant:${DateTime.now().microsecondsSinceEpoch}:${_instantIdCounter++}',
+      );
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: const NotificationDetails(
+          android: AndroidNotificationDetails(
+            _channelId,
+            _channelName,
+            channelDescription: _channelDesc,
+            importance: Importance.max,
+            priority: Priority.high,
+          ),
+        ),
+        payload: payload,
+      );
+    } catch (_) {
+      // Best-effort: lỗi hiển thị notification không được phép làm hỏng xử lý socket event.
+    }
   }
 
   // ── Hash ổn định 32-bit dương, KHÔNG dùng Object.hashCode (không đảm bảo

@@ -14,6 +14,7 @@ _NotificationModel _$NotificationModelFromJson(Map<String, dynamic> json) =>
       body: json['body'] as String? ?? '',
       refId: json['refId'] as String?,
       refType: json['refType'] as String?,
+      projectId: json['projectId'] as String?,
       isRead: json['isRead'] as bool? ?? false,
       createdAt: json['createdAt'] == null
           ? null
@@ -28,6 +29,7 @@ Map<String, dynamic> _$NotificationModelToJson(_NotificationModel instance) =>
       'body': instance.body,
       'refId': instance.refId,
       'refType': instance.refType,
+      'projectId': instance.projectId,
       'isRead': instance.isRead,
       'createdAt': instance.createdAt?.toIso8601String(),
     };

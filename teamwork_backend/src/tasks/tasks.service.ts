@@ -537,6 +537,7 @@ export class TasksService {
         body:  notif.body,
         refId: taskId,
         refType: 'task',
+        projectId: task.projectId.toString(),
       });
     } catch (err) {
       this.logger.warn('Lỗi gửi thông báo bình luận (không ảnh hưởng tới bình luận đã lưu)', err);
