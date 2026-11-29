@@ -6,18 +6,12 @@ import '../../../core/network/api_client.dart';
 class ProfileRepository {
   final Dio _dio = ApiClient().dio;
 
-  String _message(DioException e, String fallback) {
-    final data = e.response?.data;
-    if (data is Map && data['message'] != null) return data['message'].toString();
-    return fallback;
-  }
-
   Future<Map<String, dynamic>> getProfile() async {
     try {
       final res = await _dio.get('/users/me');
       return Map<String, dynamic>.from(res.data);
     } on DioException catch (e) {
-      throw Exception(_message(e, 'Lỗi lấy profile'));
+      throw Exception(dioErrorMessage(e, 'Lỗi lấy profile'));
     }
   }
 
@@ -43,7 +37,7 @@ class ProfileRepository {
       final res = await _dio.patch('/users/me', data: body);
       return Map<String, dynamic>.from(res.data);
     } on DioException catch (e) {
-      throw Exception(_message(e, 'Lỗi cập nhật profile'));
+      throw Exception(dioErrorMessage(e, 'Lỗi cập nhật profile'));
     }
   }
 
@@ -65,7 +59,7 @@ class ProfileRepository {
       );
       return Map<String, dynamic>.from(res.data);
     } on DioException catch (e) {
-      throw Exception(_message(e, 'Không tải được ảnh lên'));
+      throw Exception(dioErrorMessage(e, 'Không tải được ảnh lên'));
     }
   }
 
@@ -83,7 +77,7 @@ class ProfileRepository {
       final res = await _dio.get('/users/me/permissions');
       return Map<String, dynamic>.from(res.data);
     } on DioException catch (e) {
-      throw Exception(_message(e, 'Lỗi lấy quyền'));
+      throw Exception(dioErrorMessage(e, 'Lỗi lấy quyền'));
     }
   }
 
@@ -101,7 +95,7 @@ class ProfileRepository {
     try {
       await _dio.patch('/users/me/permissions', data: body);
     } on DioException catch (e) {
-      throw Exception(_message(e, 'Lỗi cập nhật quyền'));
+      throw Exception(dioErrorMessage(e, 'Lỗi cập nhật quyền'));
     }
   }
 }

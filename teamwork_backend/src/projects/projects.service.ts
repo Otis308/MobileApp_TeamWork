@@ -234,56 +234,64 @@ export class ProjectsService {
       projectId, userId: user._id, role: 'Member',
     });
 
-    // Lấy tên dự án để đưa vào nội dung thông báo
-    const project = await this.projectModel.findById(projectId);
-    const projectName = project?.name ?? 'dự án';
-
-    // Tạo thông báo lưu DB
-    const notif = await this.notificationModel.create({
-      userId:  user._id,
-      type:    'member_added',
-      title:   'Bạn được thêm vào một dự án mới',
-      body:    `Bạn đã được thêm vào dự án "${projectName}"`,
-      refId:   new Types.ObjectId(projectId),
-      refType: 'project',
-      isRead:  false,
-    });
-
-    await this._sendEmail(
-      user.email,
-      'Bạn được thêm vào một dự án mới',
-      `<b>Xin chào ${user.fullName ?? user.email}</b><br/>Bạn đã được thêm vào dự án <b>${projectName}</b>.<br/>Hãy đăng nhập để xem chi tiết.`,
-    );
-
-    // Đẩy real-time đến đúng user (nếu đang online)
-    this.gateway.emitToUser(user._id.toString(), 'notification', {
-      id:    notif._id,
-      type:  notif.type,
-      title: notif.title,
-      body:  notif.body,
-      refId: projectId,
-      refType: 'project',
-    });
-    this.gateway.emitToUser(user._id.toString(), 'you_were_added_to_project', {
-      type: 'member_added',
-      title: 'Bạn được thêm vào một dự án mới',
-      body: `Bạn đã được thêm vào dự án "${projectName}"`,
-      projectId,
-      projectName,
-    });
-    // Real-time: update the member list + project list of everyone involved.
-    this.gateway.emitToProject(projectId, 'member_added', {
-      projectId,
-      userId:    user._id.toString(),
-      email:     user.email,
-      fullName:  user.fullName,
-      role:      'Member',
-    });
-    this.gateway.emitToUser(user._id.toString(), 'project_list_changed', {
-      projectId,
-    });
+    // Fire-and-forget: thông báo + email + socket không được phép làm request
+    // thêm thành viên thất bại/chậm dù thành viên đã lưu DB thành công.
+    void this._notifyMemberAdded(projectId, user);
 
     return { message: 'Thêm thành viên thành công' };
+  }
+
+  private async _notifyMemberAdded(projectId: string, user: User) {
+    try {
+      const project = await this.projectModel.findById(projectId);
+      const projectName = project?.name ?? 'dự án';
+
+      const notif = await this.notificationModel.create({
+        userId:  user._id,
+        type:    'member_added',
+        title:   'Bạn được thêm vào một dự án mới',
+        body:    `Bạn đã được thêm vào dự án "${projectName}"`,
+        refId:   new Types.ObjectId(projectId),
+        refType: 'project',
+        isRead:  false,
+      });
+
+      await this._sendEmail(
+        user.email,
+        'Bạn được thêm vào một dự án mới',
+        `<b>Xin chào ${user.fullName ?? user.email}</b><br/>Bạn đã được thêm vào dự án <b>${projectName}</b>.<br/>Hãy đăng nhập để xem chi tiết.`,
+      );
+
+      // Đẩy real-time đến đúng user (nếu đang online)
+      this.gateway.emitToUser(user._id.toString(), 'notification', {
+        id:    notif._id,
+        type:  notif.type,
+        title: notif.title,
+        body:  notif.body,
+        refId: projectId,
+        refType: 'project',
+      });
+      this.gateway.emitToUser(user._id.toString(), 'you_were_added_to_project', {
+        type: 'member_added',
+        title: 'Bạn được thêm vào một dự án mới',
+        body: `Bạn đã được thêm vào dự án "${projectName}"`,
+        projectId,
+        projectName,
+      });
+      // Real-time: update the member list + project list of everyone involved.
+      this.gateway.emitToProject(projectId, 'member_added', {
+        projectId,
+        userId:    user._id.toString(),
+        email:     user.email,
+        fullName:  user.fullName,
+        role:      'Member',
+      });
+      this.gateway.emitToUser(user._id.toString(), 'project_list_changed', {
+        projectId,
+      });
+    } catch (err) {
+      this.logger.warn('Lỗi gửi thông báo thêm thành viên (không ảnh hưởng tới thành viên đã lưu)', err);
+    }
   }
 
   async removeMember(

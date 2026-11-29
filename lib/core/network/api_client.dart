@@ -1,6 +1,33 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import '../config/app_config.dart';
 import '../services/session_service.dart';
+
+/// Trích thông điệp lỗi an toàn kiểu từ [DioException], dùng chung cho mọi
+/// repository — server có thể trả lỗi dạng Map ({message: ...}), String (lỗi
+/// proxy/502 dạng text) hoặc null (mất kết nối/timeout); truy cập
+/// `data['message']` trực tiếp trên String/null sẽ crash runtime
+/// (NoSuchMethodError) ngay trong khối catch, khiến một request thực ra ĐÃ
+/// ghi DB thành công hiện ra như lỗi khó hiểu cho người dùng.
+/// Luôn log chi tiết statusCode/type/data ra console — không bao giờ nuốt lỗi.
+String dioErrorMessage(DioException e, String fallback) {
+  final data = e.response?.data;
+  final statusCode = e.response?.statusCode;
+  debugPrint(
+    '[Dio] $fallback — statusCode=$statusCode type=${e.type.name} data=$data',
+  );
+  debugPrint('$e\n${e.stackTrace}');
+
+  if (data is Map) {
+    final message = data['message'];
+    if (message is List && message.isNotEmpty) return message.join('\n');
+    if (message != null) return message.toString();
+  } else if (data is String && data.trim().isNotEmpty) {
+    return data;
+  }
+  if (statusCode != null) return '$fallback (HTTP $statusCode)';
+  return '$fallback (${e.type.name})';
+}
 
 class ApiClient {
   static final ApiClient _instance = ApiClient._internal();
@@ -17,7 +44,7 @@ class ApiClient {
       BaseOptions(
         baseUrl: AppConfig.baseUrl,
         connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 30),
       ),
     );
 

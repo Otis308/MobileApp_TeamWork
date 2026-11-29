@@ -203,7 +203,9 @@ export class TasksService {
     });
 
     if (dto.assigneeId) {
-      await this._notifyAssigned(
+      // Fire-and-forget: thông báo giao việc (ghi DB + gửi email) không được
+      // phép làm request tạo task thất bại/chậm dù task đã lưu DB thành công.
+      void this._notifyAssigned(
         task._id.toString(),
         dto.assigneeId,
         dto.title,
@@ -280,7 +282,8 @@ export class TasksService {
       dto.assigneeId &&
       dto.assigneeId !== oldAssigneeId
     ) {
-      await this._notifyAssigned(
+      // Fire-and-forget — xem ghi chú ở createTask.
+      void this._notifyAssigned(
         taskId,
         dto.assigneeId,
         task.title,
@@ -382,54 +385,61 @@ export class TasksService {
     return { message: 'Đã xóa task' };
   }
 
+  // Tác vụ phụ sau khi task đã lưu DB thành công — lỗi ở đây (vd Mongo tạm
+  // trục trặc, SMTP chậm/lỗi) TUYỆT ĐỐI không được làm hỏng response tạo/sửa
+  // task, nên tự bắt lỗi và chỉ log, không throw ra ngoài.
   private async _notifyAssigned(
     taskId: string,
     assigneeId: string,
     taskTitle: string,
     projectId?: string,
   ) {
-    const user = await this.userModel.findById(assigneeId);
-    const project = projectId
-      ? await this.projectModel.findById(projectId)
-      : null;
+    try {
+      const user = await this.userModel.findById(assigneeId);
+      const project = projectId
+        ? await this.projectModel.findById(projectId)
+        : null;
 
-    const notif = await this.notificationModel.create({
-      userId:  this._objectIdOrFail(assigneeId, 'assigneeId'),
-      type:    'task_assigned',
-      title:   'Bạn được giao việc mới',
-      body:    `Công việc: "${taskTitle}"`,
-      refId:   this._objectIdOrFail(taskId, 'taskId'),
-      refType: 'task',
-      isRead:  false,
-    });
-
-    if (user?.email) {
-      await this._sendEmail(
-        user.email,
-        'Bạn được giao một công việc mới',
-        `<b>Xin chào ${user.fullName ?? user.email}</b><br/>Bạn được giao công việc <b>${taskTitle}</b>${project?.name ? ` trong dự án <b>${project.name}</b>` : ''}.<br/>Hãy mở ứng dụng để xem chi tiết.`,
-      );
-    }
-
-    this.gateway.emitToUser(assigneeId, 'notification', {
-      id:    notif._id,
-      type:  notif.type,
-      title: notif.title,
-      body:  notif.body,
-      refId: taskId,
-      refType: 'task',
-    });
-
-    if (projectId) {
-      this.gateway.emitToUser(assigneeId, 'new_task_assigned', {
-        type: 'task_assigned',
-        title: 'Bạn được giao việc mới',
-        body: `Công việc: "${taskTitle}"`,
-        taskId,
-        taskTitle,
-        projectId,
-        projectName: project?.name ?? '',
+      const notif = await this.notificationModel.create({
+        userId:  this._objectIdOrFail(assigneeId, 'assigneeId'),
+        type:    'task_assigned',
+        title:   'Bạn được giao việc mới',
+        body:    `Công việc: "${taskTitle}"`,
+        refId:   this._objectIdOrFail(taskId, 'taskId'),
+        refType: 'task',
+        isRead:  false,
       });
+
+      if (user?.email) {
+        await this._sendEmail(
+          user.email,
+          'Bạn được giao một công việc mới',
+          `<b>Xin chào ${user.fullName ?? user.email}</b><br/>Bạn được giao công việc <b>${taskTitle}</b>${project?.name ? ` trong dự án <b>${project.name}</b>` : ''}.<br/>Hãy mở ứng dụng để xem chi tiết.`,
+        );
+      }
+
+      this.gateway.emitToUser(assigneeId, 'notification', {
+        id:    notif._id,
+        type:  notif.type,
+        title: notif.title,
+        body:  notif.body,
+        refId: taskId,
+        refType: 'task',
+      });
+
+      if (projectId) {
+        this.gateway.emitToUser(assigneeId, 'new_task_assigned', {
+          type: 'task_assigned',
+          title: 'Bạn được giao việc mới',
+          body: `Công việc: "${taskTitle}"`,
+          taskId,
+          taskTitle,
+          projectId,
+          projectName: project?.name ?? '',
+        });
+      }
+    } catch (err) {
+      this.logger.warn('Lỗi gửi thông báo giao việc (không ảnh hưởng tới task đã lưu)', err);
     }
   }
 
@@ -484,18 +494,31 @@ export class TasksService {
       comment,
     });
 
-    // Báo cho "phía còn lại": ưu tiên assignee (nếu khác người bình luận),
-    // nếu không có hoặc chính là người bình luận thì báo cho người tạo task.
-    const assigneeId = task.assigneeId?.toString();
-    const creatorId = task.createdBy.toString();
-    const notifyUserId =
-      assigneeId && assigneeId !== currentUserId
-        ? assigneeId
-        : creatorId !== currentUserId
-          ? creatorId
-          : null;
+    // Fire-and-forget: báo cho "phía còn lại" không được phép làm request
+    // lưu bình luận thất bại/chậm dù bình luận đã lưu DB thành công.
+    void this._notifyCommentAdded(task, taskId, currentUserId);
 
-    if (notifyUserId) {
+    return comment;
+  }
+
+  private async _notifyCommentAdded(
+    task: Task,
+    taskId: string,
+    currentUserId: string,
+  ) {
+    try {
+      // Ưu tiên assignee (nếu khác người bình luận), nếu không có hoặc
+      // chính là người bình luận thì báo cho người tạo task.
+      const assigneeId = task.assigneeId?.toString();
+      const creatorId = task.createdBy.toString();
+      const notifyUserId =
+        assigneeId && assigneeId !== currentUserId
+          ? assigneeId
+          : creatorId !== currentUserId
+            ? creatorId
+            : null;
+      if (!notifyUserId) return;
+
       const commenter = await this.userModel.findById(currentUserId);
       const commenterName = commenter?.fullName ?? commenter?.email ?? 'Một thành viên';
       const notif = await this.notificationModel.create({
@@ -503,7 +526,7 @@ export class TasksService {
         type:    'task_comment',
         title:   'Có bình luận mới',
         body:    `${commenterName} đã bình luận vào công việc "${task.title}"`,
-        refId:   parsedTaskId,
+        refId:   this._objectIdOrFail(taskId, 'taskId'),
         refType: 'task',
         isRead:  false,
       });
@@ -515,9 +538,9 @@ export class TasksService {
         refId: taskId,
         refType: 'task',
       });
+    } catch (err) {
+      this.logger.warn('Lỗi gửi thông báo bình luận (không ảnh hưởng tới bình luận đã lưu)', err);
     }
-
-    return comment;
   }
 
   async deleteComment(taskId: string, commentId: string, currentUserId: string) {

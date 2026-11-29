@@ -12,7 +12,7 @@ class TaskRepository {
       final res = await _dio.get('/tasks/project/$projectId');
       return Map<String, dynamic>.from(res.data);
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi lấy công việc');
+      throw Exception(dioErrorMessage(e, 'Lỗi lấy công việc'));
     }
   }
 
@@ -43,7 +43,7 @@ class TaskRepository {
           .toList();
       return (todo: parse('todo'), doing: parse('doing'), done: parse('done'));
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi lấy công việc');
+      throw Exception(dioErrorMessage(e, 'Lỗi lấy công việc'));
     }
   }
 
@@ -53,7 +53,7 @@ class TaskRepository {
       final res = await _dio.get('/tasks/project/$projectId/progress');
       return Map<String, dynamic>.from(res.data);
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi lấy tiến độ');
+      throw Exception(dioErrorMessage(e, 'Lỗi lấy tiến độ'));
     }
   }
 
@@ -69,8 +69,8 @@ class TaskRepository {
   }) async {
     try {
       final res = await _dio.post('/tasks', data: {
-        'projectId':   projectId.trim(),
-        'title':       title.trim(),
+        'projectId': projectId.trim(),
+        'title': title.trim(),
         'description': description?.trim() ?? '',
         if (assigneeId?.trim().isNotEmpty ?? false)
           'assigneeId': assigneeId!.trim(),
@@ -78,16 +78,20 @@ class TaskRepository {
           'dueDate': dueDate!.trim(),
           'dueHasTime': dueHasTime,
         },
-        'priority':    priority,
+        'priority': priority,
       });
-      if (res.statusCode == null ||
-          res.statusCode! < 200 ||
-          res.statusCode! >= 300) {
-        throw Exception('Lỗi tạo công việc');
+
+      final code = res.statusCode ?? 0;
+      if (code < 200 || code >= 300) {
+        throw Exception('HTTP $code: Lỗi tạo công việc');
       }
-      return Map<String, dynamic>.from(res.data as Map);
+
+      if (res.data is Map) {
+        return Map< String, dynamic >.from(res.data as Map);
+      }
+      throw Exception('Dữ liệu trả về không phải Map: ${res.data.runtimeType}');
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi tạo công việc');
+      throw Exception(dioErrorMessage(e, 'Lỗi tạo công việc'));
     }
   }
 
@@ -122,7 +126,7 @@ class TaskRepository {
     try {
       await _dio.patch('/tasks/$taskId', data: body);
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi cập nhật');
+      throw Exception(dioErrorMessage(e, 'Lỗi cập nhật'));
     }
   }
 
@@ -134,7 +138,7 @@ class TaskRepository {
     try {
       await _dio.patch('/tasks/$taskId/move', data: body);
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi di chuyển');
+      throw Exception(dioErrorMessage(e, 'Lỗi di chuyển'));
     }
   }
 
@@ -143,7 +147,7 @@ class TaskRepository {
     try {
       await _dio.delete('/tasks/$taskId');
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi xóa');
+      throw Exception(dioErrorMessage(e, 'Lỗi xóa'));
     }
   }
 
@@ -155,7 +159,7 @@ class TaskRepository {
           .map((e) => TaskCommentModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi tải bình luận');
+      throw Exception(dioErrorMessage(e, 'Lỗi tải bình luận'));
     }
   }
 
@@ -167,7 +171,7 @@ class TaskRepository {
       });
       return TaskCommentModel.fromJson(Map<String, dynamic>.from(res.data));
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi gửi bình luận');
+      throw Exception(dioErrorMessage(e, 'Lỗi gửi bình luận'));
     }
   }
 
@@ -176,7 +180,7 @@ class TaskRepository {
     try {
       await _dio.delete('/tasks/$taskId/comments/$commentId');
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi xóa bình luận');
+      throw Exception(dioErrorMessage(e, 'Lỗi xóa bình luận'));
     }
   }
 }

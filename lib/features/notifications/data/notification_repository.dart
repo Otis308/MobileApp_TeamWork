@@ -13,7 +13,7 @@ class NotificationRepository {
           .map((e) => NotificationModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi lấy thông báo');
+      throw Exception(dioErrorMessage(e, 'Lỗi lấy thông báo'));
     }
   }
 
@@ -33,7 +33,7 @@ class NotificationRepository {
     try {
       await _dio.patch('/notifications/read-all');
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi đánh dấu đã đọc');
+      throw Exception(dioErrorMessage(e, 'Lỗi đánh dấu đã đọc'));
     }
   }
 
@@ -42,7 +42,7 @@ class NotificationRepository {
     try {
       await _dio.patch('/notifications/$id/read');
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi đánh dấu đã đọc');
+      throw Exception(dioErrorMessage(e, 'Lỗi đánh dấu đã đọc'));
     }
   }
 }

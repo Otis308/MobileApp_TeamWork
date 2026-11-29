@@ -16,9 +16,7 @@ class ProjectRepository {
           .map((e) => ProjectModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ?? 'Lỗi lấy danh sách dự án',
-      );
+      throw Exception(dioErrorMessage(e, 'Lỗi lấy danh sách dự án'));
     }
   }
 
@@ -38,7 +36,7 @@ class ProjectRepository {
       }
       return res.data;
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi tạo dự án');
+      throw Exception(dioErrorMessage(e, 'Lỗi tạo dự án'));
     }
   }
 
@@ -55,7 +53,7 @@ class ProjectRepository {
     try {
       await _dio.patch('/projects/$id', data: body);
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi sửa dự án');
+      throw Exception(dioErrorMessage(e, 'Lỗi sửa dự án'));
     }
   }
 
@@ -64,7 +62,7 @@ class ProjectRepository {
     try {
       await _dio.delete('/projects/$id');
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi xóa dự án');
+      throw Exception(dioErrorMessage(e, 'Lỗi xóa dự án'));
     }
   }
 }

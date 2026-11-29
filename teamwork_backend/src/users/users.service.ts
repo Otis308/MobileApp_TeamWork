@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User } from '../auth/schemas/user.schema';
@@ -25,6 +25,8 @@ function toProfile(user: User) {
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     @InjectModel(User.name) private userModel: Model<User>,
     @InjectModel(ProjectMember.name) private projectMemberModel: Model<ProjectMember>,
@@ -86,21 +88,28 @@ export class UsersService {
     if (Object.keys(set).length)   update.$set = set;
     if (Object.keys(unset).length) update.$unset = unset;
 
+    let updated;
     try {
-      const updated = Object.keys(update).length
+      updated = Object.keys(update).length
         ? await this.userModel
             .findByIdAndUpdate(userId, update, { new: true })
             .select(PROFILE_FIELDS)
         : await this.userModel.findById(userId).select(PROFILE_FIELDS);
-
-      if (!updated) throw new NotFoundException('Không tìm thấy người dùng');
-      const profile = toProfile(updated);
-      await this._broadcastProfileUpdate(userId, profile);
-      return { ...profile, message: 'Cập nhật thành công' };
     } catch (err: any) {
       if (err?.code === 11000) throw new ConflictException('Username đã được sử dụng');
       throw err;
     }
+
+    if (!updated) throw new NotFoundException('Không tìm thấy người dùng');
+    const profile = toProfile(updated);
+
+    // Fire-and-forget: broadcast tới các project khác không được phép làm
+    // request cập nhật hồ sơ thất bại/chậm dù hồ sơ đã lưu DB thành công.
+    this._broadcastProfileUpdate(userId, profile).catch((err) =>
+      this.logger.warn('Lỗi phát broadcast cập nhật hồ sơ (không ảnh hưởng tới hồ sơ đã lưu)', err),
+    );
+
+    return { ...profile, message: 'Cập nhật thành công' };
   }
 
   async setAvatar(userId: string, filename: string) {

@@ -13,9 +13,7 @@ class TeamRepository {
           .map((e) => ProjectMemberModel.fromJson(Map<String, dynamic>.from(e)))
           .toList();
     } on DioException catch (e) {
-      throw Exception(
-        e.response?.data['message'] ?? 'Lỗi lấy danh sách thành viên',
-      );
+      throw Exception(dioErrorMessage(e, 'Lỗi lấy danh sách thành viên'));
     }
   }
 
@@ -25,7 +23,7 @@ class TeamRepository {
       final res = await _dio.get('/projects/$projectId/members/me/role');
       return (res.data as Map)['role'] as String;
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi lấy vai trò');
+      throw Exception(dioErrorMessage(e, 'Lỗi lấy vai trò'));
     }
   }
 
@@ -37,7 +35,7 @@ class TeamRepository {
         data: {'email': email},
       );
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi thêm thành viên');
+      throw Exception(dioErrorMessage(e, 'Lỗi thêm thành viên'));
     }
   }
 
@@ -46,7 +44,7 @@ class TeamRepository {
     try {
       await _dio.delete('/projects/$projectId/members/$targetUserId');
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi xóa thành viên');
+      throw Exception(dioErrorMessage(e, 'Lỗi xóa thành viên'));
     }
   }
 
@@ -62,7 +60,7 @@ class TeamRepository {
         data: {'role': newRole},
       );
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi đổi vai trò');
+      throw Exception(dioErrorMessage(e, 'Lỗi đổi vai trò'));
     }
   }
 }

@@ -11,9 +11,9 @@ class AuthRepository {
         'email': email,
         'password': password,
       });
-      return response.data; 
+      return response.data;
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi kết nối máy chủ');
+      throw Exception(dioErrorMessage(e, 'Lỗi kết nối máy chủ'));
     }
   }
 
@@ -32,7 +32,7 @@ class AuthRepository {
       });
       return response.data;
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi đăng ký');
+      throw Exception(dioErrorMessage(e, 'Lỗi đăng ký'));
     }
   }
 
@@ -40,7 +40,7 @@ class AuthRepository {
     try {
       await _dio.post('/auth/request-reset', data: {'email': email});
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi yêu cầu OTP');
+      throw Exception(dioErrorMessage(e, 'Lỗi yêu cầu OTP'));
     }
   }
 
@@ -52,7 +52,7 @@ class AuthRepository {
         'newPassword': newPassword,
       });
     } on DioException catch (e) {
-      throw Exception(e.response?.data['message'] ?? 'Lỗi xác nhận OTP');
+      throw Exception(dioErrorMessage(e, 'Lỗi xác nhận OTP'));
     }
   }
 
