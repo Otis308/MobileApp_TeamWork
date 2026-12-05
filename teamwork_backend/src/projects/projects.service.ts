@@ -11,6 +11,7 @@ import { Project } from './schemas/project.schema';
 import { ProjectMember } from './schemas/project-member.schema';
 import { User } from '../auth/schemas/user.schema';
 import { Task } from '../tasks/schemas/task.schema';
+import { TaskComment } from '../tasks/schemas/task-comment.schema';
 import { Notification } from '../notifications/schemas/notification.schema';
 import { CreateProjectDto, UpdateProjectDto } from './dto/create-project.dto';
 import { ConfigService } from '@nestjs/config';
@@ -31,6 +32,8 @@ export class ProjectsService {
     private userModel: Model<User>,
     @InjectModel(Task.name)
     private taskModel: Model<Task>,
+    @InjectModel(TaskComment.name)
+    private taskCommentModel: Model<TaskComment>,
     @InjectModel(Notification.name)
     private notificationModel: Model<Notification>,
     private readonly gateway: AppGateway,
@@ -157,6 +160,14 @@ export class ProjectsService {
     // (the project room itself is gone after deletion).
     const members = await this.projectMemberModel.find({ projectId });
     const memberUserIds = members.map((m) => m.userId.toString());
+
+    // Dọn dữ liệu kèm theo (bình luận + thông báo) trước khi xóa task/dự án,
+    // nếu không sẽ để lại bản ghi mồ côi tham chiếu tới project/task đã mất.
+    const taskIds = await this.taskModel.find({ projectId }).distinct('_id');
+    await this.taskCommentModel.deleteMany({ taskId: { $in: taskIds } });
+    await this.notificationModel.deleteMany({
+      refId: { $in: [new Types.ObjectId(projectId), ...taskIds] },
+    });
 
     await this.projectModel.findByIdAndDelete(projectId);
     await this.projectMemberModel.deleteMany({ projectId });
@@ -305,6 +316,10 @@ export class ProjectsService {
     if (!project) throw new NotFoundException('Không tìm thấy dự án');
     const isOwner = project.ownerId.toString() === currentUserId;
 
+    if (project.ownerId.toString() === targetUserId) {
+      throw new ForbiddenException('Không thể xóa chủ dự án');
+    }
+
     const requesterMember = await this.projectMemberModel.findOne({
       projectId, userId: currentUserId,
     });
@@ -352,6 +367,10 @@ export class ProjectsService {
     const project = await this.projectModel.findById(projectId);
     if (!project) throw new NotFoundException('Không tìm thấy dự án');
     const isOwner = project.ownerId.toString() === currentUserId;
+
+    if (project.ownerId.toString() === targetUserId) {
+      throw new ForbiddenException('Không thể đổi vai trò của chủ dự án');
+    }
 
     const requesterMember = await this.projectMemberModel.findOne({
       projectId, userId: currentUserId,

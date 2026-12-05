@@ -353,7 +353,7 @@ class TaskCommentsController extends StateNotifier<TaskCommentsState> {
       if (raw is! Map) return;
       final comment =
           TaskCommentModel.fromJson(Map<String, dynamic>.from(raw));
-      state = state.copyWith(comments: [...state.comments, comment]);
+      _append(comment);
     }));
     _subs.add(_ws.events('task_comment_deleted').listen((data) {
       if (data is! Map || data['taskId']?.toString() != _taskId) return;
@@ -365,6 +365,13 @@ class TaskCommentsController extends StateNotifier<TaskCommentsState> {
   }
 
   static String _msg(Object e) => e.toString().replaceFirst('Exception: ', '');
+
+  // Hiện bình luận ngay sau khi gửi hoặc nhận qua socket; khử trùng để
+  // echo real-time của chính bình luận vừa gửi không bị thêm 2 lần.
+  void _append(TaskCommentModel comment) {
+    if (state.comments.any((c) => c.id == comment.id)) return;
+    state = state.copyWith(comments: [...state.comments, comment]);
+  }
 
   Future<void> load() async {
     state = state.copyWith(isLoading: true, error: null);
@@ -378,7 +385,7 @@ class TaskCommentsController extends StateNotifier<TaskCommentsState> {
 
   Future<String?> add(String content) async {
     try {
-      await _repo.addComment(_taskId, content);
+      _append(await _repo.addComment(_taskId, content));
       return null;
     } catch (e) {
       return _msg(e);

@@ -375,6 +375,8 @@ export class TasksService {
       await this._assertCanDeleteTask(task, currentUserId);
     }
 
+    await this.taskCommentModel.deleteMany({ taskId: task._id });
+    await this.notificationModel.deleteMany({ refId: task._id });
     await task.deleteOne();
 
     this.gateway.emitToProject(task.projectId.toString(), 'task_deleted', {
